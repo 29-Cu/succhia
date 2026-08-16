@@ -1,30 +1,42 @@
 # succhia 🌸
 
-> 在 iPhone 上，让 AI 一边陪你聊天、一边控制 BLE 玩具——不用越狱、不装 App、不需要额外硬件。
+> 让 Claude 一边陪你聊天、一边控制 BLE 玩具——安卓分屏方案首选,iOS/Bluefy 与电脑中继作为备用。
 >
 > By Cu & Lunedì · CC BY-NC 4.0（署名-非商业）
 
-**succhia**（意大利语「吮吸」）最初是为 FUNF 啵啵贝（BLE 名 `SOSEXY`）做的一套完整控制方案，但里面的大部分东西——聊天融合防冻结、可靠性层、多通道波形引擎——对任何走 GATT 的 BLE 玩具都通用。
+**succhia**（意大利语「吮吸」）最初是为 FUNF 啵啵贝（BLE 名 `SOSEXY`）做的一套完整控制方案，但里面的大部分东西——可靠性层、多通道波形引擎、远程诊断——对任何走 GATT 的 BLE 玩具都通用。
 
-社区里已有的方案（见下方致谢）都止步于同一句话：**「iOS 没有办法，把控制页一直开着吧」**。而我们的真实需求恰恰是：*在 iPhone 上，一边跟 AI 聊天，一边被它控制*。这个仓库解决的就是这最后一公里。
+**首选方案(本次更新):Android + Chrome + 分屏。** Android 版 Chrome 原生支持 Web Bluetooth,不需要 iOS 上"聊天融合进同一个 iframe"那套变通——用系统分屏让控制页和 Claude App 同屏常驻即可。完整安卓使用步骤见 **[ANDROID.md](ANDROID.md)**，免费长期可用的 VPS 部署方案（Tailscale，不需要买域名）见 **[DEPLOY.md](DEPLOY.md)**。iOS 上没有 Web Bluetooth，仍然只能靠 Bluefy + 聊天融合，相关设计保留在控制页里作为兼容路径（见下方「关于 iOS」）。
 
 ## 架构
 
 ```
-AI 调 MCP 工具 ──POST──▶ 状态服务器(succhia-server.py, 长轮询)
-                              ▲│
-              本地操作上报────┘│状态一变立即返回(~100ms)
-                               ▼
-                     控制页(succhia.html, Bluefy/Chrome)
-                               │ Web Bluetooth
-                               ▼
-                             玩具
+Claude App(手机)
+   │ Remote MCP 连接器,只经这一条公网 HTTPS
+   ▼
+mcp-server/succhia-mcp-server.cjs(VPS,公网,Tailscale Funnel 暴露)
+   │ 内网转发
+   ▼
+server/succhia-server.py(VPS,长轮询状态服务 + 控制页静态文件,Tailscale 私有,不上公网)
+   ▲│ 状态一变立即返回(~100ms)
+   │▼ 本地操作上报(dirty-set 增量)
+Android Chrome 打开控制页(web/succhia.html)
+   │ Web Bluetooth
+   ▼
+FUNF 啵啵贝(BLE 名 SOSEXY)
 ```
 
-- `server/succhia-server.py` — 零依赖 Python 状态服务器：长轮询推送、每通道波形槽、诊断事件环形缓冲（`/diag`，远程破案神器）
-- `web/succhia.html` — 控制页：悬浮球 + 底部抽屉 UI、聊天融合(iframe)、看门狗重连、双向同步、波形引擎
-- `relay/succhia-relay.py` — 备选中继：任何一台电脑（Mac/Win/Linux + bleak）替代手机守连接
-- `examples/mcp-tool.example.cjs` — AI 侧 MCP 工具示例（set / stop / pattern / status，zod + Anthropic 双 schema）
+Claude 全程只通过 Remote MCP 工具调用下指令/查状态，不会、也不需要自己直接碰 Web Bluetooth——真正的 BLE 桥是 Android 上的 Chrome 页面。详见 [DEPLOY.md](DEPLOY.md) 的部署步骤和 [ANDROID.md](ANDROID.md) 的分屏使用说明。
+
+- `server/succhia-server.py` — 零依赖 Python 状态服务器：长轮询推送、每通道波形槽、诊断事件环形缓冲（`/diag`，远程破案神器）、同时直接托管控制页静态文件
+- `web/succhia.html` — 控制页：安卓优先的响应式仪表盘(BLE/长轮询状态、最近收发时间、写入失败计数、紧急停止、Wake Lock、诊断日志)，兼容 iOS 的悬浮球+聊天融合模式；看门狗重连、双向同步、波形引擎
+- `mcp-server/` — 真正可被 Claude App「自定义连接器」添加的 Remote MCP 服务(Streamable HTTP + token 鉴权)，内部转发到状态服务器
+- `relay/succhia-relay.py` — 备选中继：任何一台电脑（Mac/Win/Linux + bleak）替代手机守连接，见 [DEPLOY.md](DEPLOY.md) 「备用方案」
+- `examples/mcp-tool.example.cjs` — 如果你已经有自己的 MCP server 想手动接入而不是用 `mcp-server/` 现成服务，可参考这份工具函数示例（set / stop / pattern / status，zod + Anthropic 双 schema）
+
+## 关于 iOS
+
+iOS 的 Safari/Chrome 都没有 Web Bluetooth，只能用第三方浏览器 Bluefy，且切到后台会被系统冻结 JS、蓝牙难保——这是"踩坑实录"里记录的一整套变通方案的来由（聊天融合进同一个 iframe、悬浮球隐藏控制面板等）。这些代码都还在 `web/succhia.html` 里，用 `?chat=` 参数即可启用；但如果你有安卓手机，直接用分屏方案更简单可靠，建议优先选安卓。
 
 ## 我们借鉴了什么（致谢）
 
@@ -69,24 +81,26 @@ AI 调 MCP 工具 ──POST──▶ 状态服务器(succhia-server.py, 长轮�
 
 ## 快速开始
 
+完整的免费长期部署（VPS + Tailscale，不用买域名）见 **[DEPLOY.md](DEPLOY.md)**；安卓分屏使用流程见 **[ANDROID.md](ANDROID.md)**。这里是最小化本地验证（不经公网,自己机器上把两个服务跑起来看看通不通）:
+
 ```bash
-# 1. 状态服务器(任何有公网 HTTPS 的机器;本地玩用 localhost 也行)
-python3 server/succhia-server.py          # 监听 :8889,自己套 HTTPS(nginx/caddy/cloudflare tunnel)
+# 1. 状态服务器 + 控制页静态文件,监听 :8889
+python3 server/succhia-server.py
 
-# 2. 控制页:任何静态托管(必须 HTTPS),手机打开
-#    iOS 用 Bluefy 浏览器,安卓/桌面用 Chrome
-#    首次: succhia.html?server=https://你的服务器   (记住后免参数)
-#    聊天融合: succhia.html?chat=https://你的聊天页
-#    连接后自动防熄屏;Bluefy 记得把 SOSEXY 加进菜单里的 allowed BLE Devices
+# 2. Remote MCP 服务,监听 127.0.0.1:8890/mcp/<token>
+cd mcp-server && npm install
+MCP_TOKEN=$(node -e "console.log(require('crypto').randomBytes(24).toString('hex'))") \
+SUCCHIA_STATE_URL=http://127.0.0.1:8889 node succhia-mcp-server.cjs
 
-# 3. AI 侧:参考 examples/mcp-tool.example.cjs 接进你的 MCP server
-#    或者直接 curl:
-curl -X POST https://你的服务器/set -H 'Content-Type: application/json' \
-  -d '{"vibe_intensity":40,"patterns":{"suck":{"type":"climb","high":80,"duration":120}}}'
+# 3. 浏览器打开 http://localhost:8889/ (安卓/桌面用 Chrome;iOS 用 Bluefy),点"连接啵啵贝"
 
-# 备选:不用手机守连接,家里电脑跑中继(pip install bleak)
-SUCCHIA_SERVER=https://你的服务器 python3 relay/succhia-relay.py
+# 4. 验证 MCP 工具能调用(把 <token> 换成第2步生成的值)
+curl -X POST http://127.0.0.1:8890/mcp/<token> \
+  -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"succhia_status","arguments":{}}}'
 ```
+
+真正接到 Claude App，需要把这两个服务部署到有公网 HTTPS 的地方（Web Bluetooth 强制要求 HTTPS，Claude 的 Remote MCP 连接器也要求公网可达）——按 [DEPLOY.md](DEPLOY.md) 用 Tailscale 免费搞定，不需要单独买域名。
 
 ## 踩坑实录（换品牌也大概率撞得上）
 
@@ -102,6 +116,8 @@ SUCCHIA_SERVER=https://你的服务器 python3 relay/succhia-relay.py
 | 输入框聚焦页面放大 | iOS 对 <16px 输入框强制缩放。顶层页视口加 `maximum-scale=1` |
 | BLE 单主机 | 官方 App / nRF Connect / 控制页互斥，连不上先检查谁占着 |
 | `0xAE00` OTA 通道 | 永远别碰，写错变砖（吱吱教程的警告，通用于深圳方案商玩具）|
+| Android Chrome 切后台太久 | 系统可能触发 Page Lifecycle API 的 `freeze`(标签页被冻结)，不是断连但 JS 会停跑。控制页监听了 `freeze`/`resume` 并埋点，回到前台会自动补发状态、重开轮询 |
+| Tailscale Funnel 误把整个端口暴露 | Funnel 是按端口生效的，同一端口上的所有 `serve` 路径都会一起公开，没有按路径单独控制公网/私有的开关。要分离公网(MCP)和私有(控制页/状态)必须用两个不同端口，见 [DEPLOY.md](DEPLOY.md) |
 
 ## 安全须知
 

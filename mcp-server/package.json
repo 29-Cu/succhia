@@ -1,0 +1,19 @@
+{
+  "name": "succhia-mcp-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "succhia 远程 MCP 服务 —— 把 succhia_set/succhia_stop/succhia_pattern/succhia_status 通过 Streamable HTTP 暴露给 Claude App 的自定义连接器,内部转发到 succhia-server.py",
+  "main": "succhia-mcp-server.cjs",
+  "scripts": {
+    "start": "node succhia-mcp-server.cjs"
+  },
+  "license": "CC-BY-NC-4.0",
+  "engines": {
+    "node": ">=18.17"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.30.0",
+    "express": "^4.21.0",
+    "zod": "^3.23.8"
+  }
+}

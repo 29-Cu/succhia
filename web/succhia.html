@@ -4,60 +4,138 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1a1a2e">
 <title>succhia</title>
 <style>
-html,body{margin:0;height:100%;overflow:hidden;background:var(--bg,#1a1a2e);color:var(--text,#eee)}
-#chatFrame{position:fixed;inset:0;width:100%;height:100dvh;border:0;z-index:1}
+html,body{margin:0;min-height:100%;background:var(--bg,#1a1a2e);color:var(--text,#eee);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+body{overflow-x:hidden;overflow-y:auto}
+body.embed{overflow:hidden;height:100%}
+#chatFrame{position:fixed;inset:0;width:100%;height:100dvh;border:0;z-index:1;display:none}
+body.embed #chatFrame{display:block}
 
-/* ===== 悬浮球 ===== */
-#ball{position:fixed;z-index:30;width:52px;height:52px;border-radius:99px;
-  display:none;align-items:center;justify-content:center;
+/* ===== 悬浮球(仅 embed/聊天融合模式用) ===== */
+#ball{position:fixed;z-index:30;width:52px;height:52px;border-radius:99px;display:none;
+  align-items:center;justify-content:center;
   background:var(--glass-surface,rgba(30,30,60,.7));
   backdrop-filter:blur(var(--glass-blur,20px)) saturate(1.2);
   -webkit-backdrop-filter:blur(var(--glass-blur,20px)) saturate(1.2);
   border:1px solid var(--border-soft,rgba(178,102,255,.3));
   box-shadow:0 4px 16px rgba(0,0,0,.35);
   color:var(--text-mute,#aaa);touch-action:none;user-select:none;-webkit-user-select:none}
-#ball.vis{display:flex}
+body.embed #ball.vis{display:flex}
 #ball svg{pointer-events:none}
 #ball.on{color:var(--accent,#b266ff);border-color:var(--accent-line,rgba(178,102,255,.38));box-shadow:var(--glow-shadow,0 0 12px rgba(178,102,255,.4)),0 4px 16px rgba(0,0,0,.35)}
 #ball.re{color:var(--text,#eee);animation:ballpulse 1.2s ease-in-out infinite}
+#ball.alarm{color:#fff;background:var(--danger,#e74c3c);border-color:#e74c3c;animation:ballalarm .9s ease-in-out infinite}
 @keyframes ballpulse{0%,100%{box-shadow:0 0 4px var(--accent-line,rgba(178,102,255,.38))}50%{box-shadow:0 0 16px var(--accent,#b266ff)}}
-@media (prefers-reduced-motion:reduce){#ball.re{animation:none}}
+@keyframes ballalarm{0%,100%{box-shadow:0 0 6px rgba(231,76,60,.5)}50%{box-shadow:0 0 22px rgba(231,76,60,.95)}}
+@media (prefers-reduced-motion:reduce){#ball.re,#ball.alarm{animation:none}}
 
-/* ===== 面板(底部抽屉,兄弟节点不嵌套玻璃) ===== */
-#scrim{position:fixed;inset:0;z-index:40;background:var(--scrim,rgba(0,0,0,.45));opacity:0;pointer-events:none;transition:opacity .22s}
-#sheet{position:fixed;left:0;right:0;bottom:0;z-index:41;transform:translateY(110%);transition:transform .26s cubic-bezier(.32,.72,.33,1);
+/* ===== 外壳:非 embed = 正常页面内联;embed = 底部抽屉 ===== */
+#scrim{position:fixed;inset:0;z-index:40;background:var(--scrim,rgba(0,0,0,.45));opacity:0;pointer-events:none;transition:opacity .22s;display:none}
+body.embed #scrim{display:block}
+body.embed.panel #scrim{opacity:1;pointer-events:auto}
+
+#shell{
   background:var(--glass-surface,rgba(30,30,60,.85));
+  border:1px solid var(--glow-border,rgba(178,102,255,.25));
+  box-shadow:var(--glow-shadow,0 0 12px rgba(178,102,255,.25));
+  max-width:480px;margin:0 auto;
+  padding:14px 16px calc(18px + env(safe-area-inset-bottom)) 16px;
+  box-sizing:border-box;
+}
+body:not(.embed) #shell{position:static;border-radius:0 0 18px 18px;min-height:100dvh}
+body.embed #shell{position:fixed;left:0;right:0;bottom:0;z-index:41;max-height:88dvh;overflow-y:auto;
+  transform:translateY(110%);transition:transform .26s cubic-bezier(.32,.72,.33,1);
   backdrop-filter:blur(var(--glass-blur,20px)) saturate(1.2);
   -webkit-backdrop-filter:blur(var(--glass-blur,20px)) saturate(1.2);
-  border:1px solid var(--glow-border,rgba(178,102,255,.25));border-bottom:none;
-  border-radius:22px 22px 0 0;box-shadow:var(--glow-shadow,0 0 12px rgba(178,102,255,.25)),0 -8px 32px rgba(0,0,0,.4);
-  padding:14px 18px 22px;max-width:480px;margin:0 auto}
-body.panel #scrim{opacity:1;pointer-events:auto}
-body.panel #sheet{transform:translateY(0)}
-.sh-head{display:flex;align-items:center;gap:10px;margin-bottom:2px}
+  border-bottom:none;border-radius:22px 22px 0 0;
+  box-shadow:var(--glow-shadow,0 0 12px rgba(178,102,255,.25)),0 -8px 32px rgba(0,0,0,.4)}
+body.embed.panel #shell{transform:translateY(0)}
+
+.sh-head{display:flex;align-items:center;gap:10px;margin-bottom:2px;padding-top:8px}
 .sh-eyebrow{font-size:10px;letter-spacing:.18em;color:var(--text-dim,#888);text-transform:uppercase}
-.sh-title{font-size:15px;font-weight:600;color:var(--text-strong,#fff);flex:1}
+.sh-title{font-size:clamp(14px,4vw,16px);font-weight:600;color:var(--text-strong,#fff);flex:1}
 .sh-x{width:32px;height:32px;border-radius:99px;border:1px solid var(--border-faint,rgba(255,255,255,.08));
-  background:transparent;color:var(--text-mute,#aaa);display:flex;align-items:center;justify-content:center;padding:0}
+  background:transparent;color:var(--text-mute,#aaa);display:none;align-items:center;justify-content:center;padding:0}
+body.embed .sh-x{display:flex}
+
+/* ===== 紧急停止:始终吸顶可见,无需滚动即可点到 ===== */
+#estop{position:sticky;top:0;z-index:20;width:100%;margin:8px 0 4px;padding:13px;border:none;
+  border-radius:14px;font-size:clamp(13px,4vw,15px);font-weight:700;letter-spacing:.02em;
+  background:var(--danger,#e74c3c);color:#fff;box-shadow:0 4px 14px rgba(231,76,60,.35)}
+#estop:active{transform:scale(.98)}
+
+/* ===== 状态仪表盘 ===== */
+#dash{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:8px;margin:10px 0}
+.dcard{background:var(--surface-2,rgba(255,255,255,.05));border:1px solid var(--border-faint,rgba(255,255,255,.08));
+  border-radius:12px;padding:7px 10px;min-width:0}
+.dcard .dl{font-size:10px;letter-spacing:.05em;color:var(--text-faint,#777);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dcard .dv{font-size:12.5px;color:var(--text,#eee);margin-top:2px;font-variant-numeric:tabular-nums;line-height:1.35;word-break:break-word}
+.dcard.ok .dv{color:#3ecf8e}
+.dcard.warn .dv{color:#e0a030}
+.dcard.bad .dv{color:var(--danger,#e74c3c)}
+
 .status{font-size:11px;color:var(--text-mute,#aaa);padding:2px 0 10px}
 .conn-btn{width:100%;padding:12px;border:none;border-radius:99px;font-size:14px;font-weight:600;
   background:var(--accent-grad,linear-gradient(135deg,#8a4fd8,#b266ff));color:var(--accent-on,#fff)}
 .conn-btn.linked{background:var(--accent-wash,rgba(178,102,255,.13));color:var(--accent,#b266ff);border:1px solid var(--accent-line,rgba(178,102,255,.38))}
 .row{margin-top:14px}
 .row-head{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text,#eee)}
-.row-head svg{color:var(--accent,#b266ff)}
+.row-head svg{color:var(--accent,#b266ff);flex:none}
 .row-head .val{margin-left:auto;font-size:12px;color:var(--text-mute,#aaa);font-variant-numeric:tabular-nums}
-input[type=range]{width:100%;margin:8px 0 4px;accent-color:var(--accent,#b266ff)}
-.modes{display:flex;gap:6px}
-.modes button{flex:1;padding:5px 0;font-size:12px;border-radius:10px;border:1px solid var(--border-faint,rgba(255,255,255,.08));
+input[type=range]{width:100%;margin:8px 0 4px;accent-color:var(--accent,#b266ff);touch-action:pan-x}
+.modes{display:flex;gap:6px;flex-wrap:wrap}
+.modes button{flex:1;min-width:44px;padding:6px 0;font-size:12px;border-radius:10px;border:1px solid var(--border-faint,rgba(255,255,255,.08));
   background:var(--surface-2,rgba(255,255,255,.05));color:var(--text-mute,#aaa)}
 .modes button.active{background:var(--accent-wash,rgba(178,102,255,.13));border-color:var(--accent-line,rgba(178,102,255,.38));color:var(--accent,#b266ff)}
 .stop-btn{width:100%;margin-top:16px;padding:11px;border-radius:99px;font-size:13px;font-weight:600;
   border:1px solid var(--danger,#e74c3c);background:transparent;color:var(--danger,#e74c3c)}
 .hint{font-size:10px;color:var(--text-faint,#777);text-align:center;padding-top:10px;line-height:1.5}
-button{cursor:pointer}
+button{cursor:pointer;font-family:inherit}
+
+/* ===== 诊断日志(默认折叠) ===== */
+.diag-toggle{width:100%;padding:9px;margin-top:14px;border-radius:10px;font-size:12px;
+  border:1px solid var(--border-faint,rgba(255,255,255,.08));background:var(--surface-2,rgba(255,255,255,.05));
+  color:var(--text-mute,#aaa);display:flex;justify-content:space-between;align-items:center}
+#diagList{margin-top:6px;max-height:220px;overflow-y:auto;border:1px solid var(--border-faint,rgba(255,255,255,.08));
+  border-radius:10px;padding:6px 8px;font-size:10.5px;font-family:ui-monospace,Menlo,Consolas,monospace;
+  color:var(--text-mute,#aaa);background:rgba(0,0,0,.15)}
+#diagList div{padding:2px 0;border-bottom:1px solid rgba(255,255,255,.05);white-space:pre-wrap;word-break:break-all}
+#diagList div:last-child{border-bottom:none}
+#diagList .k-fail,#diagList .k-bad{color:var(--danger,#e74c3c)}
+#diagList .k-ok{color:#3ecf8e}
+#diagList .k-warn{color:#e0a030}
+
+/* ===== 响应式:窄屏(分屏竖排常见宽度) ===== */
+@media (max-width:360px){
+  #shell{padding-left:12px;padding-right:12px}
+  .modes button{font-size:11px;padding:5px 0}
+  .dcard{padding:6px 8px}
+  #dash{grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:6px}
+}
+
+/* ===== 响应式:矮屏/横屏分屏 ===== */
+@media (max-height:480px){
+  .sh-head{padding-top:4px}
+  #estop{padding:9px;font-size:13px;margin:4px 0}
+  .row{margin-top:8px}
+  #dash{gap:6px;margin:6px 0}
+  .dcard{padding:5px 8px}
+  .dcard .dv{font-size:11.5px}
+  #diagList{max-height:140px}
+}
+@media (orientation:landscape) and (max-height:420px){
+  #main-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;align-items:start}
+}
+
+/* ===== 响应式:宽屏(平板/横屏分屏富余宽度) ===== */
+@media (min-width:640px){
+  #shell{max-width:640px;border-radius:18px;margin:16px auto}
+  body:not(.embed) #shell{min-height:calc(100dvh - 32px)}
+}
 </style>
 </head>
 <body>
@@ -67,16 +145,27 @@ button{cursor:pointer}
 <div id="ball" role="button" aria-label="玩具控制"></div>
 
 <div id="scrim" onclick="closePanel()"></div>
-<div id="sheet">
+<div id="shell">
   <div class="sh-head">
     <div>
-      <div class="sh-eyebrow">succhia</div>
-      <div class="sh-title">啵啵贝</div>
+      <div class="sh-eyebrow">succhia · Android/Chrome</div>
+      <div class="sh-title">啵啵贝控制台</div>
     </div>
     <span style="flex:1"></span>
     <button class="sh-x" onclick="closePanel()" aria-label="收起"></button>
   </div>
-  <div class="status" id="status">未连接</div>
+
+  <button id="estop" onclick="emergencyStop()">🛑 紧急全部停止</button>
+
+  <div id="dash">
+    <div class="dcard" id="dcBle"><div class="dl">Web Bluetooth</div><div class="dv" id="dvBle">未连接</div></div>
+    <div class="dcard" id="dcPoll"><div class="dl">VPS 长轮询</div><div class="dv" id="dvPoll">未启动</div></div>
+    <div class="dcard" id="dcRecv"><div class="dl">最近收到服务器状态</div><div class="dv" id="dvRecv">--</div></div>
+    <div class="dcard" id="dcWrite"><div class="dl">最近成功写入 BLE</div><div class="dv" id="dvWrite">--</div></div>
+    <div class="dcard" id="dcFail"><div class="dl">写入失败次数</div><div class="dv" id="dvFail">0</div></div>
+    <div class="dcard" id="dcWake"><div class="dl">Wake Lock 防熄屏</div><div class="dv" id="dvWake">未激活</div></div>
+  </div>
+
   <button class="conn-btn" id="connBtn" onclick="toggleConnect()">连接啵啵贝</button>
 
   <div class="row">
@@ -127,17 +216,23 @@ button{cursor:pointer}
     </div>
   </div>
 
-  <button class="stop-btn" onclick="stopAll()">全部停止</button>
-  <div class="hint">连接后自动防熄屏 · 聊天就在这页，别切去别的 app</div>
+  <button class="stop-btn" onclick="stopAll()">全部停止(不断开连接)</button>
+
+  <button class="diag-toggle" onclick="toggleDiag()">诊断日志 <span id="diagCount">(0)</span> <span id="diagArrow">▾</span></button>
+  <div id="diagList" hidden></div>
+
+  <div class="status" id="status">未连接</div>
+  <div class="hint" id="hintText">连接后自动请求防熄屏 · 安卓请用分屏让本页与 Claude App 同时可见,别切走</div>
 </div>
 
 <script>
-// v9.3 2026-07-23 — 多通道并行波形(feature request"三只手"):patterns{suck,vibe,ems}各自独立槽,引擎三通道各跑各的,手动拖/off 只影响该通道
-// v9.2 2026-07-23 — ①僵尸连接杀手(写入连败3次强断重连,治"gatt自称连着但w_fail风暴")②本地操作上报/set(治"滑杆被远端旧值覆盖",dirty增量推不整包clobber)③波形引擎(wave/pulse/climb,页面本地250ms步进,pattern规格存服务器可被 AI 侧设)
-// v9.1 2026-07-23 — 小球日常隐身:聊天➕面板「玩具控制」召/收(postMessage 同源),带强度断线时自动现身兜底
-// v9 2026-07-23 — 界面重做:全屏聊天 iframe + 磨砂悬浮球(可拖拽贴边)+底部玻璃抽屉;蓝牙逻辑与 v8 完全一致
-// v8 聊天合体(iframe 同页) · v7 写入级埋点+10s保活 · v6 看门狗重连不等前台信号 · v5 防熄屏极性修正
-// 服务器地址:首次用 ?server=https://你的服务器 打开即记住;聊天融合(可选):?chat=https://你的聊天页
+// v10 2026-08-16 — Android/Chrome 优先重构:去掉"必须靠聊天融合才能保活"的 iOS 前提(Android Chrome 支持标准
+// Web Bluetooth,配合系统分屏即可让本页与 Claude App 同屏常驻),新增:状态仪表盘(BLE/长轮询/最近收到状态时间/
+// 最近成功写入时间/写入失败计数/Wake Lock 状态)、吸顶紧急停止、Android 专属诊断日志(visibilitychange/pagehide/
+// pageshow/freeze/resume/BLE连接断开/GATT写入成败/WakeLock状态)、窄屏+分屏+横屏响应式布局。
+// ?chat= 聊天融合(悬浮球+底部抽屉)模式保留给还在用 iOS Bluefy 的用户,行为与 v9.3 一致。
+// v9.3~v6 沿用:多通道波形引擎 / 僵尸连接杀手(写入连败3次强断重连) / 本地操作dirty-set增量上报 /
+// 10秒同值保活 / 3秒看门狗不等前台信号重连 / 长轮询(状态一变~100ms内推回)。
 const _q=new URLSearchParams(location.search);
 if(_q.get('server'))try{localStorage.setItem('succhia_server',_q.get('server'));}catch(_){}
 if(_q.get('chat')!==null)try{localStorage.setItem('succhia_chat',_q.get('chat'));}catch(_){}
@@ -148,19 +243,99 @@ const SVC = "0000ee01-0000-1000-8000-00805f9b34fb";
 const CHR_W = "0000ee03-0000-1000-8000-00805f9b34fb";
 const CHR_N = "0000ee02-0000-1000-8000-00805f9b34fb";
 const NOTIFY_EXP = new URLSearchParams(location.search).has('notify'); // 实验:订阅设备通知,BLE事件唤醒时顺手对账
+const EMBED_MODE = !!CHAT_URL; // 有聊天融合参数才用旧的"悬浮球+抽屉"呈现,否则(安卓分屏默认路径)整页常驻展示
+if(EMBED_MODE)document.body.classList.add('embed');
 // 兔兔逆向实测：每个马达 = [主通道, 副通道]，一帧只控一个马达
 const MOTOR = {vibe:[0x01,0x02], ems:[0x03,0x04], suck:[0x07,0x08]};
 let dev=null,charW=null,useWithResponse=true,writing=false,pollGen=0,pollAbort=null;
 let pending=new Map();
 let state={suck:0,suckMode:1,vibe:0,vibeMode:1,ems:0,emsMode:1,patterns:{suck:null,vibe:null,ems:null}};
 let userDisconnect=false,reconnecting=false,reconnectN=0,lastReconnectAt=0;
-let lastWriteAt=0,lastSent={vibe:-1,ems:-1,suck:-1},failStreak=0;
+let lastWriteAt=0,lastSent={vibe:-1,ems:-1,suck:-1},failStreak=0,writeFailTotal=0;
 let pushTimer=null,dirty=new Set(),patDirty=new Set(),patT0={suck:0,vibe:0,ems:0};
-let wakeLock=null,keepAudio=null;
+let wakeLock=null,keepAudio=null,wakeText='未激活';
+let lastPollRecvAt=0,pollState='idle'; // idle/connecting/listening/error/stopped
 
-// ===== 悬浮球 + 抽屉 =====
+// ===== 诊断日志(安卓 Chrome 专用可视化埋点;同时仍旧上报服务器 /diag) =====
+const diagBuf=[];
+function diagKind(t){
+  if(/^w_fail|zombie|ble_disconnect|wakelock_fail|poll_err/.test(t))return'bad';
+  if(/^w_ok|reconnect_ok|wakelock_acquired|connect$/.test(t))return'ok';
+  if(/reconnect|hidden|freeze|pagehide/.test(t))return'warn';
+  return'';
+}
+function diagLog(tag){
+  const t=Date.now();
+  diagBuf.unshift({t,tag});
+  if(diagBuf.length>200)diagBuf.length=200;
+  const el=document.getElementById('diagList');
+  if(el&&!el.hidden){
+    const d=document.createElement('div');
+    const k=diagKind(tag);
+    if(k)d.className='k-'+k;
+    d.textContent=new Date(t).toLocaleTimeString('zh-CN',{hour12:false})+'.'+String(t%1000).padStart(3,'0')+'  '+tag;
+    el.insertBefore(d,el.firstChild);
+    while(el.childNodes.length>200)el.removeChild(el.lastChild);
+  }
+  const c=document.getElementById('diagCount');
+  if(c)c.textContent='('+diagBuf.length+')';
+}
+function renderDiagFull(){
+  const el=document.getElementById('diagList');
+  if(!el)return;
+  el.innerHTML='';
+  for(const {t,tag} of diagBuf){
+    const d=document.createElement('div');
+    const k=diagKind(tag);
+    if(k)d.className='k-'+k;
+    d.textContent=new Date(t).toLocaleTimeString('zh-CN',{hour12:false})+'.'+String(t%1000).padStart(3,'0')+'  '+tag;
+    el.appendChild(d);
+  }
+}
+function toggleDiag(){
+  const el=document.getElementById('diagList');
+  el.hidden=!el.hidden;
+  document.getElementById('diagArrow').textContent=el.hidden?'▾':'▴';
+  if(!el.hidden)renderDiagFull();
+}
+function pageEvent(t){ // 埋点:本地面板 + 上报服务器(远程 /diag 破案用)
+  diagLog(t);
+  try{fetch(BASE_URL+'/event?type='+encodeURIComponent(t),{keepalive:true,cache:'no-store'}).catch(()=>{});}catch(_){}
+}
+
+// ===== 状态仪表盘 =====
+function agoText(ts){
+  if(!ts)return'--';
+  const s=Math.max(0,Math.round((Date.now()-ts)/1000));
+  if(s<60)return s+' 秒前';
+  if(s<3600)return Math.round(s/60)+' 分钟前';
+  return Math.round(s/3600)+' 小时前';
+}
+function dcls(id,cls){document.getElementById(id).className='dcard'+(cls?' '+cls:'');}
+function renderDash(){
+  document.getElementById('dvBle').textContent=bleText;
+  dcls('dcBle', charW&&dev&&dev.gatt&&dev.gatt.connected?'ok':(dev&&!userDisconnect?'warn':''));
+
+  const pollTextMap={idle:'未启动',connecting:'连接中…',listening:'运行中 · 状态变化~0.1s内送达',error:'出错,自动重试中',stopped:'已停止'};
+  document.getElementById('dvPoll').textContent=pollTextMap[pollState]||pollState;
+  dcls('dcPoll', pollState==='listening'?'ok':(pollState==='error'?'bad':(pollState==='connecting'?'warn':'')));
+
+  document.getElementById('dvRecv').textContent=agoText(lastPollRecvAt);
+  dcls('dcRecv', lastPollRecvAt&&(Date.now()-lastPollRecvAt)>30000?'warn':'');
+
+  document.getElementById('dvWrite').textContent=agoText(lastWriteAt);
+  dcls('dcWrite', charW&&lastWriteAt&&(Date.now()-lastWriteAt)>15000?'warn':'');
+
+  document.getElementById('dvFail').textContent=writeFailTotal;
+  dcls('dcFail', writeFailTotal>0?(writeFailTotal>=5?'bad':'warn'):'');
+
+  document.getElementById('dvWake').textContent=wakeText;
+  dcls('dcWake', wakeText.indexOf('已锁定')===0?'ok':(wakeText.indexOf('失败')>=0||wakeText.indexOf('released')>=0?'warn':''));
+}
+setInterval(renderDash,1000);
+
+// ===== 悬浮球 + 抽屉(仅 embed 模式) =====
 const ball=document.getElementById('ball');
-// 图标:库里没有的按规格手写(24×24 stroke1.8 round)
 const IC={
   heart:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5C7 16.5 3.5 13.2 3.5 9.4 3.5 6.6 5.7 4.5 8.3 4.5c1.5 0 2.9.7 3.7 1.9.8-1.2 2.2-1.9 3.7-1.9 2.6 0 4.8 2.1 4.8 4.9 0 3.8-3.5 7.1-8.5 11.1z"/></svg>',
   suck:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5c3.2 4 6 7 6 10a6 6 0 0 1-12 0c0-3 2.8-6 6-10z"/></svg>',
@@ -174,8 +349,6 @@ document.querySelectorAll('[data-ic]').forEach(el=>{el.innerHTML=IC[el.dataset.i
 
 function openPanel(){document.body.classList.add('panel');pageEvent('panel_open');}
 function closePanel(){document.body.classList.remove('panel');}
-
-// 小球日常隐身:聊天 ➕ 面板「玩具控制」召出/收起;隐身不影响蓝牙(连接与轮询照常)
 function ballVisible(){return ball.classList.contains('vis');}
 function setBallVis(on,openToo){
   ball.classList.toggle('vis',!!on);
@@ -183,56 +356,62 @@ function setBallVis(on,openToo){
   if(!on)closePanel();
   try{localStorage.setItem('succhia_ball_vis',on?'1':'0');}catch(_){}
 }
-if(CHAT_URL)document.getElementById('chatFrame').src=CHAT_URL;
-else document.getElementById('chatFrame').style.display='none';
-// 无聊天融合时小球常驻;有聊天时按记忆显隐(聊天页 ➕ 面板 postMessage 'succhia:toggle' 可召/收)
-if(!CHAT_URL||(()=>{try{return localStorage.getItem('succhia_ball_vis')==='1';}catch(_){return false;}})())setBallVis(true,false);
-window.addEventListener('message',e=>{
-  if(e.origin!==location.origin)return;
-  if(e.data==='succhia:toggle')setBallVis(!ballVisible(),true);
-});
-
-// 拖拽贴边 + 点按打开(位移阈值区分)
-(function(){
-  let sx=0,sy=0,ox=0,oy=0,moved=false;
-  const saved=(()=>{try{return JSON.parse(localStorage.getItem('succhia_ball')||'null');}catch(_){return null;}})();
-  place(saved?saved.x:(innerWidth-68),saved?saved.y:Math.round(innerHeight*0.62));
-  function place(x,y){
-    x=Math.max(6,Math.min(innerWidth-58,x));y=Math.max(6,Math.min(innerHeight-58,y));
-    ball.style.left=x+'px';ball.style.top=y+'px';
-  }
-  ball.addEventListener('pointerdown',e=>{
-    moved=false;sx=e.clientX;sy=e.clientY;
-    const r=ball.getBoundingClientRect();ox=r.left;oy=r.top;
-    ball.setPointerCapture(e.pointerId);
+if(EMBED_MODE){
+  document.getElementById('chatFrame').src=CHAT_URL;
+  if((()=>{try{return localStorage.getItem('succhia_ball_vis')!=='0';}catch(_){return true;}})())setBallVis(true,false);
+  window.addEventListener('message',e=>{
+    if(e.origin!==location.origin)return;
+    if(e.data==='succhia:toggle')setBallVis(!ballVisible(),true);
   });
-  ball.addEventListener('pointermove',e=>{
-    if(!ball.hasPointerCapture(e.pointerId))return;
-    const dx=e.clientX-sx,dy=e.clientY-sy;
-    if(Math.abs(dx)+Math.abs(dy)>8)moved=true;
-    if(moved)place(ox+dx,oy+dy);
-  });
-  ball.addEventListener('pointerup',e=>{
-    ball.releasePointerCapture(e.pointerId);
-    if(!moved){openPanel();return;}
-    const r=ball.getBoundingClientRect();
-    const x=(r.left+26<innerWidth/2)?6:innerWidth-58;
-    place(x,r.top);
-    try{localStorage.setItem('succhia_ball',JSON.stringify({x,y:Math.max(6,Math.min(innerHeight-58,r.top))}));}catch(_){}
-  });
-  addEventListener('resize',()=>{const r=ball.getBoundingClientRect();place(r.left,r.top);});
-})();
+  (function(){
+    let sx=0,sy=0,ox=0,oy=0,moved=false;
+    const saved=(()=>{try{return JSON.parse(localStorage.getItem('succhia_ball')||'null');}catch(_){return null;}})();
+    place(saved?saved.x:(innerWidth-68),saved?saved.y:Math.round(innerHeight*0.62));
+    function place(x,y){
+      x=Math.max(6,Math.min(innerWidth-58,x));y=Math.max(6,Math.min(innerHeight-58,y));
+      ball.style.left=x+'px';ball.style.top=y+'px';
+    }
+    ball.addEventListener('pointerdown',e=>{
+      moved=false;sx=e.clientX;sy=e.clientY;
+      const r=ball.getBoundingClientRect();ox=r.left;oy=r.top;
+      ball.setPointerCapture(e.pointerId);
+    });
+    ball.addEventListener('pointermove',e=>{
+      if(!ball.hasPointerCapture(e.pointerId))return;
+      const dx=e.clientX-sx,dy=e.clientY-sy;
+      if(Math.abs(dx)+Math.abs(dy)>8)moved=true;
+      if(moved)place(ox+dx,oy+dy);
+    });
+    ball.addEventListener('pointerup',e=>{
+      ball.releasePointerCapture(e.pointerId);
+      if(!moved){openPanel();return;}
+      const r=ball.getBoundingClientRect();
+      const x=(r.left+26<innerWidth/2)?6:innerWidth-58;
+      place(x,r.top);
+      try{localStorage.setItem('succhia_ball',JSON.stringify({x,y:Math.max(6,Math.min(innerHeight-58,r.top))}));}catch(_){}
+    });
+    addEventListener('resize',()=>{const r=ball.getBoundingClientRect();place(r.left,r.top);});
+  })();
+}
 
 function updateBall(){
-  ball.classList.remove('on','re');
+  ball.classList.remove('on','re','alarm');
   if(charW&&dev&&dev.gatt&&dev.gatt.connected)ball.classList.add('on');
-  else if(dev&&!userDisconnect)ball.classList.add('re');
+  else if(dev&&!userDisconnect){
+    ball.classList.add('re');
+    if(state.suck||state.vibe||state.ems)ball.classList.add('alarm'); // 带着强度断线:报警态
+  }
 }
-function setStatus(t){document.getElementById('status').textContent=t;updateBall();}
+let bleText='未连接';
+function setStatus(t){
+  bleText=t;
+  document.getElementById('status').textContent=t;
+  updateBall();renderDash();
+}
 
-// ===== 保活 =====
+// ===== 保活(Wake Lock + Bluefy 兜底) =====
 function silentWavURL(){
-  const sr=8000,n=sr; // 1 秒静音 8kHz mono 16bit
+  const sr=8000,n=sr;
   const buf=new ArrayBuffer(44+n*2),v=new DataView(buf);
   const ws=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i));};
   ws(0,'RIFF');v.setUint32(4,36+n*2,true);ws(8,'WAVE');ws(12,'fmt ');
@@ -242,20 +421,29 @@ function silentWavURL(){
   return URL.createObjectURL(new Blob([buf],{type:'audio/wav'}));
 }
 async function keepAwake(){
-  // 1) Bluefy 专属：防熄屏。API 语义=开关"屏幕变暗"，false 才是"别暗别锁"（v4 之前传反了）
-  try{
+  try{ // Bluefy(iOS)专属防熄屏 API,Android Chrome 上此函数不存在,静默跳过
     if(navigator.bluetooth&&typeof navigator.bluetooth.setScreenDimEnabled==='function')
       await navigator.bluetooth.setScreenDimEnabled(false);
   }catch(_){}
-  // 2) 标准 Screen Wake Lock 兜底
   try{
-    if(navigator.wakeLock&&!wakeLock){
-      wakeLock=await navigator.wakeLock.request('screen');
-      wakeLock.addEventListener('release',()=>{wakeLock=null;});
+    if(navigator.wakeLock){
+      if(!wakeLock){
+        wakeLock=await navigator.wakeLock.request('screen');
+        wakeText='已锁定(防熄屏中)';diagLog('wakelock_acquired');
+        wakeLock.addEventListener('release',()=>{
+          wakeLock=null;wakeText='已释放(系统回收/切后台,回到本页会自动重新申请)';
+          diagLog('wakelock_released');renderDash();
+        });
+      }
+    }else{
+      wakeText='此浏览器不支持 Wake Lock API';
     }
-  }catch(_){}
-  // 3) 无声音频循环（尽力而为，iOS 后台约 27s 后仍会冻结）
-  try{
+  }catch(e){
+    wakeText='申请失败: '+(e&&e.message||e);
+    diagLog('wakelock_fail_'+String(e&&e.message||e).slice(0,60));
+  }
+  renderDash();
+  try{ // 无声音频循环兜底(不同厂商省电策略不一,多一层保险)
     if(!keepAudio){keepAudio=new Audio(silentWavURL());keepAudio.loop=true;keepAudio.volume=0.01;}
     await keepAudio.play();
   }catch(_){}
@@ -263,10 +451,11 @@ async function keepAwake(){
 function releaseAwake(){
   try{
     if(navigator.bluetooth&&typeof navigator.bluetooth.setScreenDimEnabled==='function')
-      navigator.bluetooth.setScreenDimEnabled(true); // 恢复系统默认:允许熄屏
+      navigator.bluetooth.setScreenDimEnabled(true);
   }catch(_){}
-  try{if(wakeLock){wakeLock.release();wakeLock=null;}}catch(_){}
+  try{if(wakeLock){wakeLock.release();wakeLock=null;wakeText='未激活';}}catch(_){}
   try{if(keepAudio)keepAudio.pause();}catch(_){}
+  renderDash();
 }
 
 // ===== 连接 =====
@@ -277,7 +466,7 @@ async function linkGatt(){
   const p=charW.properties||{};
   useWithResponse=!!p.write;
   pageEvent('props_w'+(p.write?1:0)+'_wnr'+(p.writeWithoutResponse?1:0));
-  if(NOTIFY_EXP){ // 实验通道:合法的 startNotifications(不写0x2902描述符);失败不影响主链路
+  if(NOTIFY_EXP){
     try{
       const c=await svc.getCharacteristic(CHR_N);
       await c.startNotifications();
@@ -291,13 +480,13 @@ function resetUI(){
   releaseAwake();
   document.getElementById('connBtn').textContent='连接啵啵贝';
   document.getElementById('connBtn').classList.remove('linked');
-  updateBall();
+  updateBall();renderDash();
 }
 async function toggleConnect(){
   if(dev){userDisconnect=true;try{dev.gatt.disconnect();}catch(_){}resetUI();setStatus('已断开');return;}
   try{
-    userDisconnect=false;
-    setStatus('扫描中...');
+    userDisconnect=false;writeFailTotal=0; // 每次手动新连接,重置本次会话的失败计数
+    setStatus('扫描中...(系统会弹出蓝牙设备选择框,选 SOSEXY)');
     dev=await navigator.bluetooth.requestDevice({filters:[{name:'SOSEXY'}],optionalServices:[SVC]});
     dev.addEventListener('gattserverdisconnected',onDisconnected);
     setStatus('连接中...');
@@ -305,12 +494,14 @@ async function toggleConnect(){
     document.getElementById('connBtn').textContent='断开连接';
     document.getElementById('connBtn').classList.add('linked');
     reconnectN=0;
-    setStatus('已连接 ✓ · 监听中 (v9)');
+    setStatus('已连接 ✓ · 监听中 (v10)');
+    diagLog('ble_connect');
     keepAwake();
     pageEvent('connect');
     startPoll();
   }catch(e){
     setStatus('连接失败: '+e.message);
+    diagLog('ble_connect_fail_'+String(e&&e.message||e).slice(0,60));
     try{if(dev&&dev.gatt&&dev.gatt.connected)dev.gatt.disconnect();}catch(_){}
     resetUI();
   }
@@ -318,18 +509,15 @@ async function toggleConnect(){
 function onDisconnected(){
   charW=null;pending.clear();writing=false;
   lastSent={vibe:-1,ems:-1,suck:-1};
-  // dt=距上次成功写入的秒数——验证"写入后9~16s被踢"的规律
   pageEvent('ble_disconnect_dt'+(lastWriteAt?Math.round((Date.now()-lastWriteAt)/1000):-1));
+  updateBall();
   if(userDisconnect||!dev)return;
-  // v6:不再等"回前台"信号(Bluefy 的 visible/bgstate 都不可靠,07-22 实录死锁),直接试,看门狗兜底
   setStatus('连接断开，自动重连中...');
   tryReconnect();
 }
-// v6:单发+节流+永不自毁。失败不清 dev,留给看门狗/下次用户操作继续试;
-// 只有用户点"断开"或初次连接失败才 resetUI。
 async function tryReconnect(){
   if(reconnecting||!dev||userDisconnect)return;
-  if(charW&&dev.gatt&&dev.gatt.connected)return; // 真连着就不折腾
+  if(charW&&dev.gatt&&dev.gatt.connected)return;
   charW=null;
   const now=Date.now();
   if(now-lastReconnectAt<4000)return;
@@ -341,10 +529,10 @@ async function tryReconnect(){
     await linkGatt();
     reconnectN=0;
     pageEvent('reconnect_ok');
-    setStatus('已重连 ✓ · 监听中 (v9)');
+    setStatus('已重连 ✓ · 监听中 (v10)');
     keepAwake();
-    startPoll(); // 重开长轮询
-    cmd(); // 补发当前强度
+    startPoll();
+    cmd();
   }catch(e){
     setStatus('重连失败(第'+reconnectN+'次)，几秒后自动再试；也可点按钮重来');
   }finally{reconnecting=false;}
@@ -352,23 +540,21 @@ async function tryReconnect(){
 // 看门狗:只要设备句柄还在、又没连上,每 3s 踢一次(tryReconnect 自带 4s 节流)
 setInterval(()=>{
   if(dev&&!userDisconnect&&(!charW||!(dev.gatt&&dev.gatt.connected))){
-    // 安全兜底:玩具还带着强度却断了线,把隐身的小球亮出来提醒
     if(!ballVisible()&&(state.suck||state.vibe||state.ems))setBallVis(true,false);
     tryReconnect();
   }
 },3000);
-// v7 保活:连着就每 10s 重发当前状态(同值写,设备无感)——若是"闲置被踢",这个能保命;
-// 若写入本身招致断开,埋点会显示 w 之后固定间隔断,一样是关键证据
+// 10秒保活:连着就每 10s 重发当前状态(同值写,设备无感)——治设备闲置断连,兼作僵尸探测
 setInterval(()=>{
   if(charW&&dev&&dev.gatt&&dev.gatt.connected&&!pending.size)cmd();
 },10000);
 
-// v6:所有"可能回到前台/活过来"的信号一视同仁——拿保活、开轮询、没连就重连。不再解析判断。
+// v6 沿用:所有"可能回到前台/活过来"的信号一视同仁——拿保活、开轮询、没连就重连。
 function onAlive(tag){
   pageEvent(tag);
   if(!dev)return;
-  keepAwake(); // wake lock 切后台会被释放，回来重新拿
-  if(dev.gatt&&dev.gatt.connected&&charW)startPoll(); // 首个请求立即对账，不等挂起的旧请求
+  keepAwake(); // wake lock 切后台会被系统释放，回到前台重新申请
+  if(dev.gatt&&dev.gatt.connected&&charW)startPoll();
   else tryReconnect();
 }
 document.addEventListener('visibilitychange',()=>{
@@ -376,8 +562,14 @@ document.addEventListener('visibilitychange',()=>{
   onAlive('visible');
 });
 window.addEventListener('focus',()=>onAlive('focus'));
-window.addEventListener('pageshow',()=>onAlive('pageshow'));
-// Bluefy 官方事件:字段实测只有 {"type":"backgroundstatechanged"},无有用信息,统一走 onAlive
+window.addEventListener('pageshow',e=>onAlive('pageshow_bfcache'+(e.persisted?1:0)));
+window.addEventListener('pagehide',e=>{pageEvent('pagehide_bfcache'+(e.persisted?1:0));});
+// Chrome Page Lifecycle API:标签页被系统冻结/解冻(安卓 Chrome 省电策略的真实信号,不同于 iOS 的假死)
+try{
+  document.addEventListener('freeze',()=>{pageEvent('freeze');});
+  document.addEventListener('resume',()=>{onAlive('resume');});
+}catch(_){}
+// Bluefy(iOS)官方事件:字段实测只有 {"type":"backgroundstatechanged"},无有用信息,统一走 onAlive
 try{
   if(navigator.bluetooth&&navigator.bluetooth.addEventListener){
     navigator.bluetooth.addEventListener('backgroundstatechanged',e=>{
@@ -392,7 +584,6 @@ try{
     });
   }
 }catch(_){}
-// Bluefy 旧版私有回调猜测钩子，留着无害
 try{
   window.BLENative=window.BLENative||{};
   const _prev=window.BLENative.notifyAppState;
@@ -407,11 +598,10 @@ function frame(m,val){
   const [m1,m2]=MOTOR[m];
   return new Uint8Array([0x01,0x01,0x00,0x02,0x00,m1,0x11,val&0xFF,0x00,m2,0x11,0x01]);
 }
-// 每个马达只保留最新值，逐帧串行写，帧间留 30ms 喘息（iOS BLE 稳定性）
 function send(m,val){pending.set(m,val);pump();}
 async function pump(){
   if(writing)return;
-  if(!charW){ // v6:不再静默丢弃——没连上就明说,还活着就顺手踢重连
+  if(!charW){
     if(dev&&!userDisconnect){setStatus('未连上玩具，自动重连中...');tryReconnect();}
     else if(!dev)setStatus('未连接，请先点"连接啵啵贝"');
     return;
@@ -424,13 +614,13 @@ async function pump(){
       const buf=frame(m,val);
       if(useWithResponse)await charW.writeValueWithResponse(buf);
       else await charW.writeValueWithoutResponse(buf);
-      lastWriteAt=Date.now();failStreak=0;
-      if(val!==lastSent[m]){lastSent[m]=val;pageEvent('w_ok_'+m+val);} // 只报变化,保活重发不刷屏
+      lastWriteAt=Date.now();failStreak=0;renderDash();
+      if(val!==lastSent[m]){lastSent[m]=val;pageEvent('w_ok_'+m+val);}
       await new Promise(r=>setTimeout(r,30));
     }catch(e){
       setStatus('写入失败: '+(e&&e.message||e));
+      writeFailTotal++;renderDash();
       pageEvent('w_fail_'+m+val+'_'+encodeURIComponent(String(e&&(e.message||e)).slice(0,60)));
-      // v9.2 僵尸连接杀手:gatt 自称连着但写入连败(07-23 20:00 实录 w_fail 风暴)——强制断开让看门狗重建
       if(++failStreak>=3){
         pageEvent('zombie_kill');
         failStreak=0;charW=null;
@@ -448,8 +638,6 @@ function cmd(){
   send('suck',state.suck);
 }
 
-// v9.2:本地操作也上报服务器——之前只写蓝牙不上报,长轮询回来就被服务器旧值覆盖(07-23 实测痛点);
-// 只推 dirty 的通道,不整包覆盖,避免和 AI 侧同时操作互相冲掉
 function schedulePush(){
   clearTimeout(pushTimer);
   pushTimer=setTimeout(()=>{
@@ -464,7 +652,7 @@ function schedulePush(){
 function manualSet(ch,val){
   state[ch]=val;
   document.getElementById(ch+'Val').textContent=val;
-  if(state.patterns[ch])setPattern(ch,null,false); // 手动拖=接管,只撤该通道波形
+  if(state.patterns[ch])setPattern(ch,null,false);
   dirty.add(ch);schedulePush();
   cmd();
 }
@@ -472,8 +660,7 @@ function updateSuck(){manualSet('suck',+document.getElementById('suckRange').val
 function updateVibe(){manualSet('vibe',+document.getElementById('vibeRange').value);}
 function updateEms(){manualSet('ems',+document.getElementById('emsRange').value);}
 
-// ===== 波形 pattern(v9.2) =====
-// v9.3:每通道独立波形槽(feature request"三只手"),互不覆盖
+// ===== 波形 pattern =====
 const PAT_DEF={wave:{period:4000,span:45},pulse:{period:1600,span:45},climb:{period:8000,span:0}};
 const PAT_CN={wave:'波浪',pulse:'脉冲',climb:'攀升'},CH_CN={suck:'吮吸',vibe:'震动',ems:'微电流'};
 let patCh='vibe';
@@ -496,12 +683,12 @@ function updatePatternUI(){
   const sel=state.patterns[patCh];
   document.querySelectorAll('#patType button').forEach(b=>b.classList.toggle('active',(sel?sel.type:'off')===b.dataset.pt));
 }
-setInterval(()=>{ // 波形引擎:三通道各自跑,页面本地生成曲线,250ms 步进写蓝牙
+setInterval(()=>{
   if(!charW)return;
   for(const ch of ['suck','vibe','ems']){
     const p=state.patterns[ch];
     if(!p)continue;
-    if(p.duration&&(Date.now()-patT0[ch])/1000>=p.duration){ // 预设秒数到点:归零该通道+关该波形
+    if(p.duration&&(Date.now()-patT0[ch])/1000>=p.duration){
       state[ch]=0;
       document.getElementById(ch+'Val').textContent=0;
       document.getElementById(ch+'Range').value=0;
@@ -515,7 +702,7 @@ setInterval(()=>{ // 波形引擎:三通道各自跑,页面本地生成曲线,25
     let v;
     if(p.type==='wave')v=p.low+(p.high-p.low)*(0.5-0.5*Math.cos(2*Math.PI*t));
     else if(p.type==='pulse')v=t<0.5?p.high:p.low;
-    else v=p.low+(p.high-p.low)*t; // climb
+    else v=p.low+(p.high-p.low)*t;
     v=Math.round(v);
     if(v!==state[ch]){
       state[ch]=v;
@@ -542,21 +729,24 @@ function stopAll(){
   dirty.add('suck');dirty.add('vibe');dirty.add('ems');schedulePush();
   cmd();
 }
+// 紧急停止:等同全部停止(强度归零+清波形,不断开 BLE 连接——README 安全须知),另外埋点标记为紧急动作
+function emergencyStop(){
+  pageEvent('EMERGENCY_STOP');
+  stopAll();
+  updateBall();
+}
 
 // ===== 长轮询 =====
-// v4:不再每秒定时问,改成"挂一个请求在 server 上,状态一变立即返回"。
-// 前台延迟从 ~1s 降到 ~0.1s;就算被 iOS 冻结,解冻瞬间挂着的请求也会带着新状态回来。
 function applyState(d){
-  // v9.2:先对 pattern,再对强度;pattern 正在驱动的通道不吃服务器强度(那是引擎的地盘)
   const sp=d.patterns||{};
   for(const ch of ['suck','vibe','ems']){
-    if(patDirty.has(ch))continue; // 本地刚设还没推上去
+    if(patDirty.has(ch))continue;
     if(JSON.stringify(sp[ch]||null)!==JSON.stringify(state.patterns[ch]||null))setPattern(ch,sp[ch]||null,true);
   }
   let changed=false;
   for(const ch of ['suck','vibe','ems']){
     if(state.patterns[ch])continue;
-    if(dirty.has(ch))continue; // 本地刚改还没推上去,别被旧值拽回
+    if(dirty.has(ch))continue;
     const v=d[ch+'_intensity'];
     if(typeof v==='number'&&v!==state[ch]){
       state[ch]=v;changed=true;
@@ -574,16 +764,22 @@ async function pollLoop(gen){
     try{
       pollAbort=new AbortController();
       const url=since==null?POLL_URL:POLL_URL+'?wait=20&since='+encodeURIComponent(since);
+      pollState=since==null?'connecting':'listening';renderDash();
       const r=await fetch(url,{signal:pollAbort.signal,cache:'no-store'});
       const d=await r.json();
       if(gen!==pollGen)return;
       since=d.updated_at;
+      lastPollRecvAt=Date.now();
+      pollState='listening';renderDash();
       applyState(d);
     }catch(e){
       if(gen!==pollGen)return;
+      pollState='error';renderDash();
+      diagLog('poll_err_'+String(e&&e.message||e).slice(0,50));
       await new Promise(r2=>setTimeout(r2,2000));
     }
   }
+  pollState='stopped';renderDash();
 }
 function startPoll(){
   pollGen++;
@@ -593,13 +789,13 @@ function startPoll(){
 function stopPoll(){
   pollGen++;
   try{if(pollAbort)pollAbort.abort();}catch(_){}
+  pollState='stopped';renderDash();
 }
-async function pollQuick(){ // 一次性快速对账(BLE 通知唤醒等场景)
-  try{const r=await fetch(POLL_URL,{cache:'no-store'});applyState(await r.json());}catch(_){}
+async function pollQuick(){
+  try{const r=await fetch(POLL_URL,{cache:'no-store'});lastPollRecvAt=Date.now();applyState(await r.json());renderDash();}catch(_){}
 }
-function pageEvent(t){ // 诊断埋点:帮我们看清 iOS 后台到底发生了什么
-  try{fetch(BASE_URL+'/event?type='+t,{keepalive:true,cache:'no-store'}).catch(()=>{});}catch(_){}
-}
+
+renderDash();
 </script>
 </body>
 </html>

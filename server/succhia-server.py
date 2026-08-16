@@ -4,6 +4,8 @@ from urllib.parse import urlparse, parse_qs
 
 import pathlib
 STATE_FILE = str(pathlib.Path(__file__).parent / "succhia-state.json")
+# 控制页静态文件:让 Tailscale serve / 反代只需对准这一个端口,不用再拆"静态目录+API"两套路由
+WEB_FILE = pathlib.Path(__file__).parent.parent / "web" / "succhia.html"
 
 CHANNELS = ("suck","vibe","ems")
 NO_PATTERNS = {"suck":None,"vibe":None,"ems":None}
@@ -69,10 +71,26 @@ class PH(BaseHTTPRequestHandler):
         try: self.wfile.write(body)
         except: pass
 
+    def _html(self):
+        try:
+            body = WEB_FILE.read_bytes()
+        except Exception:
+            self._json({"error": "web/succhia.html not found next to server/"}, 500)
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        try: self.wfile.write(body)
+        except: pass
+
     def do_GET(self):
         u = urlparse(self.path)
         q = parse_qs(u.query)
-        if u.path == "/poll":
+        if u.path in ("/", "/succhia.html", "/index.html"):
+            self._html()
+        elif u.path == "/poll":
             arrived = time.time()
             LAST_POLL[0] = arrived
             # 长轮询: /poll?wait=20&since=<上次的 updated_at> — 状态没变就挂住,变了立即返回
