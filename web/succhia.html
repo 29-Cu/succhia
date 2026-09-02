@@ -70,14 +70,14 @@ button{cursor:pointer}
 <div id="sheet">
   <div class="sh-head">
     <div>
-      <div class="sh-eyebrow">succhia</div>
-      <div class="sh-title">啵啵贝</div>
+      <div class="sh-eyebrow">ankni</div>
+      <div class="sh-title">谜姬</div>
     </div>
     <span style="flex:1"></span>
     <button class="sh-x" onclick="closePanel()" aria-label="收起"></button>
   </div>
   <div class="status" id="status">未连接</div>
-  <button class="conn-btn" id="connBtn" onclick="toggleConnect()">连接啵啵贝</button>
+  <button class="conn-btn" id="connBtn" onclick="toggleConnect()">连接谜姬</button>
 
   <div class="row">
     <div class="row-head"><span data-ic="suck"></span>吮吸<span class="val"><span id="suckVal">0</span>/100</span></div>
@@ -144,9 +144,9 @@ if(_q.get('chat')!==null)try{localStorage.setItem('succhia_chat',_q.get('chat'))
 const BASE_URL=(()=>{try{return localStorage.getItem('succhia_server')||"http://localhost:8889";}catch(_){return "http://localhost:8889";}})();
 const CHAT_URL=(()=>{try{return localStorage.getItem('succhia_chat')||"";}catch(_){return "";}})();
 const POLL_URL = BASE_URL + "/poll";
-const SVC = "0000ee01-0000-1000-8000-00805f9b34fb";
-const CHR_W = "0000ee03-0000-1000-8000-00805f9b34fb";
-const CHR_N = "0000ee02-0000-1000-8000-00805f9b34fb";
+const SVC = "00009000-0000-1000-8000-00805f9b34fb";
+const CHR_W = "00009002-0000-1000-8000-00805f9b34fb";
+const CHR_N = "00009001-0000-1000-8000-00805f9b34fb";
 const NOTIFY_EXP = new URLSearchParams(location.search).has('notify'); // 实验:订阅设备通知,BLE事件唤醒时顺手对账
 // 兔兔逆向实测：每个马达 = [主通道, 副通道]，一帧只控一个马达
 const MOTOR = {vibe:[0x01,0x02], ems:[0x03,0x04], suck:[0x07,0x08]};
@@ -298,7 +298,7 @@ async function toggleConnect(){
   try{
     userDisconnect=false;
     setStatus('扫描中...');
-    dev=await navigator.bluetooth.requestDevice({filters:[{name:'SOSEXY'}],optionalServices:[SVC]});
+    dev=await navigator.bluetooth.requestDevice({filters:[{name:'Ankni'}],optionalServices:[SVC]});
     dev.addEventListener('gattserverdisconnected',onDisconnected);
     setStatus('连接中...');
     await linkGatt();
@@ -404,8 +404,12 @@ try{
 
 // ===== 指令 =====
 function frame(m,val){
-  const [m1,m2]=MOTOR[m];
-  return new Uint8Array([0x01,0x01,0x00,0x02,0x00,m1,0x11,val&0xFF,0x00,m2,0x11,0x01]);
+  const MOTOR = {vibe:[0xa0,0x98], ems:[0xa0,0x98], suck:[0xa0,0x98]};
+function frame(m,val){
+  // 迷姬格式: a0 98 02 [强度] [强度]
+  const intensity = Math.round((val / 100) * 255);
+  return new Uint8Array([0xa0, 0x98, 0x02, intensity, intensity]);
+}]);
 }
 // 每个马达只保留最新值，逐帧串行写，帧间留 30ms 喘息（iOS BLE 稳定性）
 function send(m,val){pending.set(m,val);pump();}
@@ -413,7 +417,7 @@ async function pump(){
   if(writing)return;
   if(!charW){ // v6:不再静默丢弃——没连上就明说,还活着就顺手踢重连
     if(dev&&!userDisconnect){setStatus('未连上玩具，自动重连中...');tryReconnect();}
-    else if(!dev)setStatus('未连接，请先点"连接啵啵贝"');
+    else if(!dev)setStatus('未连接，请先点"连接谜姬"');
     return;
   }
   writing=true;
